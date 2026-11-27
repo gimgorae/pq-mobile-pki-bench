@@ -1,0 +1,8 @@
+date: 2026-11-27T02:03:01+00:00
+Linux 6.8.0-149-generic x86_64
+python: 3.13.18 | OpenSSL 3.5.9 29 Sep 2026
+congestion control: cubic
+tcp timestamps: 1
+loopback: mtu 1500
+local routes: local 127.0.0.0/8 dev lo proto kernel scope host src 127.0.0.1 ;local 127.0.0.1 dev lo proto kernel scope host src 127.0.0.1 ;broadcast 127.255.255.255 dev lo proto kernel scope link src 127.0.0.1 ;
+initial congestion window: 10 segments unless a route above sets initcwnd

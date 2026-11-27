@@ -73,8 +73,10 @@ variant that uses two network namespaces and needs root; it has not been tested.
 
 Two switches reproduce the implementation effects discussed in the paper:
 
-- `PQ_NAGLE=1` leaves Nagle's algorithm on. The tail of a multi-write flight then
-  waits for an ACK and costs one more round trip even without the intermediate.
+- `PQ_NAGLE=1` leaves Nagle's algorithm on at both ends. The tail of a multi-write
+  flight, or the request that follows it, then waits for an ACK. In mutual TLS the
+  post-quantum profile without the intermediate went back to five round trips and
+  the ECDSA baseline rose to four or more.
 - `PQ_SAME_PKI=1` puts server and client under one PKI. OpenSSL completes the chain
   it sends from its trust store, so an endpoint configured with only its own
   certificate still sends the pre-distributed intermediate and the root.
@@ -103,7 +105,8 @@ Mutual TLS, median time to first response in ms (`results/latency_mutual.csv`,
 
 Other files: `results/wire.csv` and `results/latency.csv` (server-only
 authentication), `results/latency_nagle_on.csv` (Nagle left on, server-only
-authentication), `results/same_pki_autochain/` (one shared PKI),
+authentication), `results/nagle_mutual/` (Nagle left on at both ends, mutual TLS),
+`results/same_pki_autochain/` (one shared PKI),
 `results/raw_mutual_runs/` (the per-delay runs merged into `latency_mutual.csv`),
 `results/calc.json` (computed sizes).
 
