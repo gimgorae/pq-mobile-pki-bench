@@ -104,14 +104,18 @@ Mutual TLS, bytes (`results/wire_mutual.csv`):
 | CA ML-DSA-87, EE ML-DSA-65 | with | 19,922 | 18,604 |
 | CA ML-DSA-87, EE ML-DSA-65 | without | 12,065 | 10,747 |
 
-Mutual TLS, median time to first response in ms (`results/latency_mutual.csv`,
-`results/core_rtt/latency_mutual.csv`):
+Mutual TLS, median time to first response in ms (`results/latency_mutual_samples.csv`;
+every repetition is in the matching `.jsonl`). The interquartile range is at most
+1.9 ms in all 42 conditions.
 
 | Profile | Intermediate | 1 | 2 | 5 | 20 | 50 | 100 | 200 ms RTT |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ECDSA P-256 | with | 5.1 | 8.3 | 17.7 | 63.2 | 153.2 | 303.6 | 603.7 |
-| CA ML-DSA-87, EE ML-DSA-65 | with | 8.1 | 13.4 | 28.6 | 104.0 | 254.9 | 505.3 | 1004.1 |
-| CA ML-DSA-87, EE ML-DSA-65 | without | 6.7 | 10.0 | 19.0 | 64.6 | 154.6 | 305.7 | 603.9 |
+| ECDSA P-256 | with | 5.2 | 8.4 | 17.6 | 63.6 | 153.8 | 303.2 | 603.4 |
+| CA ML-DSA-87, EE ML-DSA-65 | with | 8.0 | 13.0 | 28.6 | 104.7 | 255.6 | 504.7 | 1,004.7 |
+| CA ML-DSA-87, EE ML-DSA-65 | without | 7.0 | 9.7 | 18.5 | 65.6 | 156.4 | 304.5 | 604.6 |
+
+`results/latency_mutual.csv` and `results/core_rtt/` hold an earlier run of the same
+conditions that kept only the median, minimum and maximum.
 
 Mutual TLS, captured bursts at 100 ms RTT (`results/pcap/`), CA ML-DSA-87 and EE
 ML-DSA-65:

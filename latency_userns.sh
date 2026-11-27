@@ -73,7 +73,8 @@ for r in rows:
     r["round_trips"] = round(r["median_ms"] / r["rtt_ms"], 2) if r["rtt_ms"] else ""
     r["response_round_trips"] = round(r["response_median_ms"] / r["rtt_ms"], 2) if r["rtt_ms"] else ""
 with open(sys.argv[2], "w", newline="", encoding="utf-8-sig") as f:
-    w = csv.DictWriter(f, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows(rows)
+    keys = [k for k in rows[0] if not k.endswith("samples_ms")]   # every repetition stays in the .jsonl
+    w = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore"); w.writeheader(); w.writerows(rows)
 print(f"\n{'profile':<12}{'chain':<9}{'RTT ms':>7}{'handshake':>11}{'x RTT':>7}{'response':>11}{'x RTT':>7}")
 for r in rows:
     print(f"{r['profile']:<12}{r['chain']:<9}{r['rtt_ms']:>7.0f}{r['median_ms']:>11.1f}{r['round_trips']:>7}"

@@ -412,6 +412,11 @@ def cmd_connect(args):
            "median_ms": round(statistics.median(times), 2), "min_ms": round(min(times), 2), "max_ms": round(max(times), 2),
            "response_median_ms": round(statistics.median(resp), 2), "response_min_ms": round(min(resp), 2),
            "response_max_ms": round(max(resp), 2)}
+    if len(resp) >= 4:   # quartiles and every repetition, so spread can be judged
+        q = statistics.quantiles(resp, n=4, method="inclusive")
+        row["response_q1_ms"], row["response_q3_ms"] = round(q[0], 2), round(q[2], 2)
+    row["samples_ms"] = [round(t, 2) for t in times]
+    row["response_samples_ms"] = [round(t, 2) for t in resp]
     print(json.dumps(row), flush=True)
 
 
