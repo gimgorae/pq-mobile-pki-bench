@@ -1,0 +1,114 @@
+# pq-mobile-pki-bench
+
+Scripts and raw results for measuring what post-quantum certificates cost in
+mutually authenticated TLS 1.3, the way a mobile network uses it between core
+network functions and between operators.
+
+Everything here runs on one Linux machine. Delay is emulated on the loopback
+interface, so the numbers describe a controlled setup and not a live network.
+
+## What is measured
+
+- **Bytes on the wire** (`wire`): the handshake data the server sends before the
+  client's last flight, and the client's last flight (Certificate,
+  CertificateVerify, Finished).
+- **Time to first response** (`latency_userns.sh`): from opening the TCP connection
+  until the client receives the reply to a one-byte request sent right behind its
+  last handshake flight. The server replies only after it has verified the client's
+  certificate. Dividing by the emulated round-trip time gives the number of round
+  trips; it includes one for the TCP handshake and one for request and reply, so
+  the baseline is three.
+- **Computed sizes** (`calc`): flight sizes from the public-key and signature sizes
+  in the standards plus the non-cryptographic certificate fields measured on a test
+  certificate. Used for the composite (ECDSA + ML-DSA) profiles, which the libraries
+  below cannot generate.
+
+## Profiles
+
+| Profile | Root / CA / end entity | Source of numbers |
+| --- | --- | --- |
+| `ecdsa` | ECDSA P-256 on all layers | measured |
+| `rsa` | RSA-2048 on all layers | measured |
+| `pure65` | ML-DSA-65 on all layers | measured |
+| `pure87_65` | ML-DSA-87 for root and CA, ML-DSA-65 for end entity | measured |
+| proposed | composite: P-384 + ML-DSA-87 for CA, P-256 + ML-DSA-65 for end entity | computed |
+| composite, category 5 | composite at category 5 on all layers | computed |
+
+All runs negotiate the hybrid key share X25519MLKEM768. The chain has three levels
+(root, intermediate CA, end entity). "with" means the intermediate certificate is
+sent in the handshake; "without" means the peer already holds it. In mutual TLS the
+server and the client use two separate PKIs of the same profile, as two operators
+would. Host names in the test certificates are placeholders.
+
+## Requirements
+
+- Linux with unprivileged user namespaces, `ip` and `tc` (iproute2)
+- Python 3.13 linked against OpenSSL 3.5 or later (ML-DSA and X25519MLKEM768)
+- `cryptography` 45 or later
+
+The results in this repository were produced with Linux 6.8, Python 3.13.18,
+OpenSSL 3.5.9 and cryptography 50.0.2. Initial congestion window 10 segments
+(kernel default), loopback MTU 1500, CUBIC, no session resumption, TCP_NODELAY set
+on both ends.
+
+## Running
+
+```bash
+python pqpki_bench.py check                    # library support
+python pqpki_bench.py calc                     # computed sizes
+python pqpki_bench.py wire --repeat 10         # server-only authentication
+python pqpki_bench.py wire --repeat 10 --mutual
+
+# time to first response, mutual TLS, operator-to-operator delays
+REPEAT=20 MUTUAL=1 PROFILES="ecdsa pure65 pure87_65" RTTS="20 50 100 200" bash latency_userns.sh
+# delays typical inside a core network
+REPEAT=30 MUTUAL=1 PROFILES="ecdsa pure65 pure87_65" RTTS="1 2 5" OUT="$PWD/results/core_rtt" bash latency_userns.sh
+```
+
+`latency_userns.sh` re-runs itself in an unprivileged user and network namespace,
+sets the loopback MTU to 1500 and adds half of the target round-trip time as netem
+delay. Set `PY` to choose the interpreter, for example
+`PY="uv run --python 3.13 --with cryptography python"`. `latency_linux.sh` is a
+variant that uses two network namespaces and needs root; it has not been tested.
+
+Two switches reproduce the implementation effects discussed in the paper:
+
+- `PQ_NAGLE=1` leaves Nagle's algorithm on. The tail of a multi-write flight then
+  waits for an ACK and costs one more round trip even without the intermediate.
+- `PQ_SAME_PKI=1` puts server and client under one PKI. OpenSSL completes the chain
+  it sends from its trust store, so an endpoint configured with only its own
+  certificate still sends the pre-distributed intermediate and the root.
+
+## Results
+
+Mutual TLS, bytes (`results/wire_mutual.csv`):
+
+| Profile | Intermediate | Server flight | Client flight |
+| --- | --- | --- | --- |
+| ECDSA P-256 | with | 3,157 | 1,839 |
+| ECDSA P-256 | without | 2,384 | 1,065 |
+| ML-DSA-65 | with | 16,646 | 15,328 |
+| ML-DSA-65 | without | 10,747 | 9,429 |
+| CA ML-DSA-87, EE ML-DSA-65 | with | 19,922 | 18,604 |
+| CA ML-DSA-87, EE ML-DSA-65 | without | 12,065 | 10,747 |
+
+Mutual TLS, median time to first response in ms (`results/latency_mutual.csv`,
+`results/core_rtt/latency_mutual.csv`):
+
+| Profile | Intermediate | 1 | 2 | 5 | 20 | 50 | 100 | 200 ms RTT |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ECDSA P-256 | with | 5.1 | 8.3 | 17.7 | 63.2 | 153.2 | 303.6 | 603.7 |
+| CA ML-DSA-87, EE ML-DSA-65 | with | 8.1 | 13.4 | 28.6 | 104.0 | 254.9 | 505.3 | 1004.1 |
+| CA ML-DSA-87, EE ML-DSA-65 | without | 6.7 | 10.0 | 19.0 | 64.6 | 154.6 | 305.7 | 603.9 |
+
+Other files: `results/wire.csv` and `results/latency.csv` (server-only
+authentication), `results/latency_nagle_on.csv` (Nagle left on, server-only
+authentication), `results/same_pki_autochain/` (one shared PKI),
+`results/raw_mutual_runs/` (the per-delay runs merged into `latency_mutual.csv`),
+`results/calc.json` (computed sizes).
+
+## Limits
+
+- One machine, emulated delay, no loss or jitter.
+- One TLS implementation.
+- Composite certificates and IKEv2 are not measured.

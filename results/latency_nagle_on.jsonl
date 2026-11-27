@@ -1,0 +1,12 @@
+{"profile": "rsa", "chain": "with", "rtt_ms": 20.0, "n": 20, "median_ms": 42.84, "min_ms": 42.46, "max_ms": 44.8}
+{"profile": "rsa", "chain": "without", "rtt_ms": 20.0, "n": 20, "median_ms": 42.57, "min_ms": 42.26, "max_ms": 44.0}
+{"profile": "pure65", "chain": "with", "rtt_ms": 20.0, "n": 20, "median_ms": 62.04, "min_ms": 61.68, "max_ms": 63.35}
+{"profile": "pure65", "chain": "without", "rtt_ms": 20.0, "n": 20, "median_ms": 61.95, "min_ms": 61.7, "max_ms": 63.63}
+{"profile": "pure87_65", "chain": "with", "rtt_ms": 20.0, "n": 20, "median_ms": 62.78, "min_ms": 62.32, "max_ms": 64.37}
+{"profile": "pure87_65", "chain": "without", "rtt_ms": 20.0, "n": 20, "median_ms": 61.91, "min_ms": 61.52, "max_ms": 62.85}
+{"profile": "rsa", "chain": "with", "rtt_ms": 50.0, "n": 20, "median_ms": 102.49, "min_ms": 102.14, "max_ms": 103.78}
+{"profile": "rsa", "chain": "without", "rtt_ms": 50.0, "n": 20, "median_ms": 102.46, "min_ms": 102.07, "max_ms": 103.44}
+{"profile": "pure65", "chain": "with", "rtt_ms": 50.0, "n": 20, "median_ms": 152.11, "min_ms": 151.7, "max_ms": 153.33}
+{"profile": "pure65", "chain": "without", "rtt_ms": 50.0, "n": 20, "median_ms": 151.83, "min_ms": 151.59, "max_ms": 153.24}
+{"profile": "pure87_65", "chain": "with", "rtt_ms": 50.0, "n": 20, "median_ms": 152.7, "min_ms": 152.39, "max_ms": 153.44}
+{"profile": "pure87_65", "chain": "without", "rtt_ms": 50.0, "n": 20, "median_ms": 151.94, "min_ms": 151.69, "max_ms": 153.14}

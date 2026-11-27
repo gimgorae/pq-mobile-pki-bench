@@ -1,0 +1,52 @@
+{
+ "ca_overhead": 633,
+ "ee_overhead": 714,
+ "frame": {
+  "key_share X25519MLKEM768 (1088 + 32)": 1120,
+  "rest of ServerHello": 90,
+  "EncryptedExtensions": 30,
+  "Certificate message header": 8,
+  "CertificateVerify header": 8,
+  "Finished (SHA-384)": 52,
+  "three protected records": 66
+ },
+ "limit": 14600,
+ "rows": [
+  {
+   "profile": "ecdsa",
+   "label": "ECDSA P-256 all layers",
+   "with_intermediate": 3051,
+   "without_intermediate": 2285
+  },
+  {
+   "profile": "rsa",
+   "label": "RSA-2048 all layers",
+   "with_intermediate": 4011,
+   "without_intermediate": 2861
+  },
+  {
+   "profile": "pure65",
+   "label": "Pure ML-DSA-65 all layers",
+   "with_intermediate": 16562,
+   "without_intermediate": 10663
+  },
+  {
+   "profile": "pure87_65",
+   "label": "Pure: CA ML-DSA-87, end entity ML-DSA-65",
+   "with_intermediate": 19838,
+   "without_intermediate": 11981
+  },
+  {
+   "profile": "proposed",
+   "label": "Proposed: composite, CA Cat.5, end entity Cat.3",
+   "with_intermediate": 20158,
+   "without_intermediate": 12205
+  },
+  {
+   "profile": "comp5",
+   "label": "Composite, all layers Cat.5",
+   "with_intermediate": 22180,
+   "without_intermediate": 14227
+  }
+ ]
+}

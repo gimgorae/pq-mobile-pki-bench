@@ -1,0 +1,13 @@
+﻿profile,chain,rtt_ms,n,median_ms,min_ms,max_ms,round_trips,nagle
+rsa,with,20.0,20,42.84,42.46,44.8,2.14,True
+rsa,without,20.0,20,42.57,42.26,44.0,2.13,True
+pure65,with,20.0,20,62.04,61.68,63.35,3.1,True
+pure65,without,20.0,20,61.95,61.7,63.63,3.1,True
+pure87_65,with,20.0,20,62.78,62.32,64.37,3.14,True
+pure87_65,without,20.0,20,61.91,61.52,62.85,3.1,True
+rsa,with,50.0,20,102.49,102.14,103.78,2.05,True
+rsa,without,50.0,20,102.46,102.07,103.44,2.05,True
+pure65,with,50.0,20,152.11,151.7,153.33,3.04,True
+pure65,without,50.0,20,151.83,151.59,153.24,3.04,True
+pure87_65,with,50.0,20,152.7,152.39,153.44,3.05,True
+pure87_65,without,50.0,20,151.94,151.69,153.14,3.04,True
