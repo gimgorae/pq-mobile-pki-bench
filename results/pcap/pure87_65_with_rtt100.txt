@@ -1,0 +1,8 @@
+  t (ms)  t / RTT  sender    bytes  segments
+   102.7     1.03  client     1489         1
+   153.7     1.54  server    14232         6
+   251.5     2.52  server     5690         2
+   305.0     3.05  client    14232         6
+   403.3     4.03  client     4395         2
+   458.2     4.58  server       23         1
+   557.3     5.57  server       24         1

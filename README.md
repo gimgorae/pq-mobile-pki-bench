@@ -23,6 +23,11 @@ interface, so the numbers describe a controlled setup and not a live network.
   certificate. Used for the composite (ECDSA + ML-DSA) profiles, which the libraries
   below cannot generate.
 
+- **Packet flow** (`capture_userns.sh`): one connection per condition is captured on
+  loopback and summarised by `pcap_flights.py` as bursts of TCP payload per direction.
+  A flight larger than the initial congestion window appears as two bursts one round
+  trip apart.
+
 ## Profiles
 
 | Profile | Root / CA / end entity | Source of numbers |
@@ -71,6 +76,11 @@ delay. Set `PY` to choose the interpreter, for example
 `PY="uv run --python 3.13 --with cryptography python"`. `latency_linux.sh` is a
 variant that uses two network namespaces and needs root; it has not been tested.
 
+```bash
+# packet capture of one handshake per condition (no tcpdump or root needed)
+RTT=100 PROFILES="ecdsa pure87_65" bash capture_userns.sh
+```
+
 Two switches reproduce the implementation effects discussed in the paper:
 
 - `PQ_NAGLE=1` leaves Nagle's algorithm on at both ends. The tail of a multi-write
@@ -102,6 +112,17 @@ Mutual TLS, median time to first response in ms (`results/latency_mutual.csv`,
 | ECDSA P-256 | with | 5.1 | 8.3 | 17.7 | 63.2 | 153.2 | 303.6 | 603.7 |
 | CA ML-DSA-87, EE ML-DSA-65 | with | 8.1 | 13.4 | 28.6 | 104.0 | 254.9 | 505.3 | 1004.1 |
 | CA ML-DSA-87, EE ML-DSA-65 | without | 6.7 | 10.0 | 19.0 | 64.6 | 154.6 | 305.7 | 603.9 |
+
+Mutual TLS, captured bursts at 100 ms RTT (`results/pcap/`), CA ML-DSA-87 and EE
+ML-DSA-65:
+
+| Intermediate | Server bursts (bytes) | Client bursts after ClientHello (bytes) |
+| --- | --- | --- |
+| with | 14,232 then 5,690 one round trip later | 14,232 then 4,395 one round trip later |
+| without | 12,065 | 10,770 |
+
+The client figures include the 23-byte request record. The `.pcap` files hold only
+the test connections.
 
 Other files: `results/wire.csv` and `results/latency.csv` (server-only
 authentication), `results/latency_nagle_on.csv` (Nagle left on, server-only
