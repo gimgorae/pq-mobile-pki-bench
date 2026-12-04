@@ -12,11 +12,14 @@
 # Usage:  ./latency_userns.sh
 #         PY="uv run --offline --python 3.13 --with cryptography python" ./latency_userns.sh
 #         RTTS="50 150" REPEAT=50 PROFILES="rsa pure65" ./latency_userns.sh
+#         LOSS=1 REPEAT=200 ./latency_userns.sh        (1 % packet loss in each direction)
+#         INITCWND=20 CHAINS=with ./latency_userns.sh  (larger initial congestion window)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export PY="${PY:-python3}" OUT="${OUT:-$HERE/results}" RTTS="${RTTS:-20 50 100 200}"
 export REPEAT="${REPEAT:-30}" PROFILES="${PROFILES:-rsa pure65 pure87_65}" SKIP_CHECK="${SKIP_CHECK:-0}" MUTUAL="${MUTUAL:-0}"
+export LOSS="${LOSS:-0}" INITCWND="${INITCWND:-}" CHAINS="${CHAINS:-with without}"
 read -r -a PYCMD <<< "$PY"
 
 if [ -z "${PQ_IN_NS:-}" ]; then
@@ -32,6 +35,12 @@ trap cleanup EXIT
 
 ip link set lo up
 ip link set lo mtu 1500
+if [ -n "$INITCWND" ]; then   # raise the initial congestion window on the loopback routes
+  ip route change local 127.0.0.1 dev lo table local proto kernel scope host src 127.0.0.1 initcwnd "$INITCWND"
+  ip route change local 127.0.0.0/8 dev lo table local proto kernel scope host src 127.0.0.1 initcwnd "$INITCWND"
+fi
+LOSSARG=""; [ "$LOSS" != 0 ] && LOSSARG="loss ${LOSS}%"
+export PQ_LOSS="$LOSS" PQ_INITCWND="$INITCWND"
 sysctl -qw net.ipv4.tcp_no_metrics_save=1 2>/dev/null || true   # no congestion state carried between connections
 
 mkdir -p "$OUT"
@@ -44,13 +53,14 @@ LOG="$OUT/$NAME.jsonl"; : > "$LOG"
   echo "loopback: $(ip -o link show lo | sed 's/.*mtu \([0-9]*\).*/mtu \1/')"
   echo "local routes: $(ip route show table local | tr '\n' ';')"
   echo "initial congestion window: 10 segments unless a route above sets initcwnd"
+  echo "netem loss per direction: ${LOSS}%"
 } > "$OUT/${NAME}_env.txt"
 
 for rtt in $RTTS; do
   half="$(awk -v r="$rtt" 'BEGIN { printf "%.3f", r / 2 }')"
-  tc qdisc replace dev lo root netem delay "${half}ms" limit 10000
+  tc qdisc replace dev lo root netem delay "${half}ms" $LOSSARG limit 100000
   for profile in $PROFILES; do
-    for chain in with without; do
+    for chain in $CHAINS; do
       dir="$WORK/$profile"
       "${PYCMD[@]}" "$HERE/pqpki_bench.py" serve --profile "$profile" --chain "$chain" \
         --dir "$dir" --bind 127.0.0.1 --port "$PORT" $MFLAG >/dev/null &

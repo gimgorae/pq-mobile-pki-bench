@@ -8,6 +8,9 @@ Subcommands
            first flight on the wire, with and without the intermediate certificate.
   serve    Run a TLS 1.3 server for one profile (used by the latency script).
   connect  Time repeated TLS 1.3 handshakes against a server (used by the latency script).
+  storm    Open many connections at once against a server started with --threads and time
+           how long it takes until every one of them has its first response (reconnection
+           after a restart).
 
 Requirements: Python whose ssl module is linked to OpenSSL 3.5 or later, and the
 `cryptography` package with ML-DSA support. Run `python pqpki_bench.py check` to verify.
@@ -262,7 +265,21 @@ def _nodelay(sock):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 
 
-def serve_forever(ctx, sock, stop):
+def _serve_one(ctx, conn, timeout=10):
+    try:
+        conn.settimeout(timeout)
+        _nodelay(conn)
+        with ctx.wrap_socket(conn, server_side=True) as tls:
+            if tls.recv(1):          # a one-byte request: answer it (first response)
+                tls.sendall(b"!")
+                tls.recv(1)          # then wait for the client to close
+    except Exception:
+        pass
+
+
+def serve_forever(ctx, sock, stop, threads=False):
+    """One connection at a time by default; with threads=True every accepted connection gets
+    its own thread, so that many handshakes can be in progress at once (storm)."""
     sock.settimeout(0.2)
     while not stop.is_set():
         try:
@@ -271,15 +288,10 @@ def serve_forever(ctx, sock, stop):
             continue
         except OSError:
             break
-        try:
-            conn.settimeout(10)
-            _nodelay(conn)
-            with ctx.wrap_socket(conn, server_side=True) as tls:
-                if tls.recv(1):          # a one-byte request: answer it (first response)
-                    tls.sendall(b"!")
-                    tls.recv(1)          # then wait for the client to close
-        except Exception:
-            pass
+        if threads:
+            threading.Thread(target=_serve_one, args=(ctx, conn, 60), daemon=True).start()
+        else:
+            _serve_one(ctx, conn)
 
 
 GROUPS = {0x11EC: "X25519MLKEM768", 0x001D: "x25519", 0x0017: "secp256r1", 0x11EB: "SecP256r1MLKEM768",
@@ -388,9 +400,9 @@ def cmd_serve(args):
     if not os.path.exists(os.path.join(args.dir, "key.pem")):
         write_material(args.dir, r[0], c[0], e[0])
     listener = socket.socket(); listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    listener.bind((args.bind, args.port)); listener.listen(64)
+    listener.bind((args.bind, args.port)); listener.listen(4096 if args.threads else 64)
     print("serving", args.profile, "with" if args.chain == "with" else "without", "intermediate", flush=True)
-    serve_forever(server_context(args.dir, args.chain == "with", args.mutual), listener, threading.Event())
+    serve_forever(server_context(args.dir, args.chain == "with", args.mutual), listener, threading.Event(), args.threads)
 
 
 def cmd_connect(args):
@@ -415,8 +427,63 @@ def cmd_connect(args):
     if len(resp) >= 4:   # quartiles and every repetition, so spread can be judged
         q = statistics.quantiles(resp, n=4, method="inclusive")
         row["response_q1_ms"], row["response_q3_ms"] = round(q[0], 2), round(q[2], 2)
+    if len(resp) >= 20:  # tail of the distribution, which is what packet loss changes
+        row["response_p90_ms"], row["response_p95_ms"] = _pct(resp, 90), _pct(resp, 95)
+    for k in ("PQ_LOSS", "PQ_INITCWND"):   # set by the latency script, recorded with the result
+        if os.environ.get(k):
+            row[k[3:].lower()] = os.environ[k]
     row["samples_ms"] = [round(t, 2) for t in times]
     row["response_samples_ms"] = [round(t, 2) for t in resp]
+    print(json.dumps(row), flush=True)
+
+
+def _pct(values, p):
+    v = sorted(values)
+    return round(v[min(len(v) - 1, int(round(p / 100 * (len(v) - 1))))], 2)
+
+
+def cmd_storm(args):
+    """Start args.conns connections at the same instant and wait until each has received its
+    first response. Reports, per repetition, the time until the last connection is served."""
+    ctx = client_context(args.dir, args.chain == "with", args.mutual)
+    totals, per_conn, failed = [], [], 0
+    for _ in range(args.repeat):
+        done = [None] * args.conns
+        gate = threading.Barrier(args.conns + 1)
+
+        def one(i):
+            gate.wait()
+            t0 = time.perf_counter()
+            try:
+                sock = socket.create_connection((args.host, args.port), timeout=60)
+                _nodelay(sock)
+                tls = ctx.wrap_socket(sock, server_hostname=HOST_NAME)
+                tls.sendall(b"?")
+                tls.recv(1)
+                done[i] = (time.perf_counter() - t0) * 1000
+                tls.close()
+            except Exception:
+                pass
+
+        workers = [threading.Thread(target=one, args=(i,), daemon=True) for i in range(args.conns)]
+        for w in workers:
+            w.start()
+        gate.wait()
+        t0 = time.perf_counter()
+        for w in workers:
+            w.join()
+        ok = [d for d in done if d is not None]
+        failed += args.conns - len(ok)
+        totals.append((time.perf_counter() - t0) * 1000)
+        per_conn += ok
+        time.sleep(1.0)
+    row = {"profile": args.profile, "chain": args.chain, "rtt_ms": args.rtt, "mutual": args.mutual,
+           "conns": args.conns, "repeat": args.repeat, "failed": failed,
+           "total_median_ms": round(statistics.median(totals), 1), "total_min_ms": round(min(totals), 1),
+           "total_max_ms": round(max(totals), 1),
+           "conn_median_ms": round(statistics.median(per_conn), 1) if per_conn else None,
+           "conn_p95_ms": _pct(per_conn, 95) if per_conn else None,
+           "total_samples_ms": [round(t, 1) for t in totals]}
     print(json.dumps(row), flush=True)
 
 
@@ -438,18 +505,24 @@ def main():
     a = sub.add_parser("calc"); a.add_argument("--out", default="results")
     a = sub.add_parser("wire"); a.add_argument("--out", default="results"); a.add_argument("--repeat", type=int, default=5)
     a.add_argument("--mutual", action="store_true", help="mutual TLS: the client also sends its chain")
-    for n in ("serve", "connect"):
+    for n in ("serve", "connect", "storm"):
         a = sub.add_parser(n)
         a.add_argument("--profile", required=True); a.add_argument("--chain", choices=["with", "without"], required=True)
         a.add_argument("--dir", required=True); a.add_argument("--port", type=int, default=4433)
         a.add_argument("--mutual", action="store_true")
     sub.choices["serve"].add_argument("--bind", default="0.0.0.0")
+    sub.choices["serve"].add_argument("--threads", action="store_true", help="one thread per connection (for storm)")
+    for n in ("storm",):
+        sub.choices[n].add_argument("--host", required=True)
+        sub.choices[n].add_argument("--conns", type=int, default=200)
+        sub.choices[n].add_argument("--repeat", type=int, default=5)
+        sub.choices[n].add_argument("--rtt", type=float, default=0)
     sub.choices["connect"].add_argument("--host", required=True)
     sub.choices["connect"].add_argument("--repeat", type=int, default=30)
     sub.choices["connect"].add_argument("--rtt", type=float, default=0)
     args = ap.parse_args()
     {"check": lambda a: sys.exit(0 if check() else 1), "calc": cmd_calc, "wire": cmd_wire,
-     "serve": cmd_serve, "connect": cmd_connect}[args.cmd](args)
+     "serve": cmd_serve, "connect": cmd_connect, "storm": cmd_storm}[args.cmd](args)
 
 
 if __name__ == "__main__":
