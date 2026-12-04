@@ -1,0 +1,2 @@
+﻿profile,chain,rtt_ms,n,nagle,mutual,median_ms,min_ms,max_ms,response_median_ms,response_min_ms,response_max_ms,response_q1_ms,response_q3_ms,response_p90_ms,response_p95_ms,loss,round_trips,response_round_trips
+ecdsa,with,100.0,100,False,True,202.76,201.76,1314.79,303.93,302.61,1712.18,303.16,305.26,1059.21,1349.35,2,2.03,3.04

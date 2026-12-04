@@ -140,3 +140,16 @@ authentication), `results/nagle_mutual/` (Nagle left on at both ends, mutual TLS
 - One machine, emulated delay, no loss or jitter.
 - One TLS implementation.
 - Composite certificates and IKEv2 are not measured.
+
+## Additional measurements (December 2026)
+
+Added in response to review comments. Results are under `results/rev2/`.
+
+| What | How to run | Result |
+| --- | --- | --- |
+| Packet loss | `LOSS=1 REPEAT=200 MUTUAL=1 PROFILES="ecdsa pure87_65" RTTS="20" ./latency_userns.sh` (also `LOSS=2`, `RTTS="100"`) | Medians unchanged (3 vs 5 round trips). At 2 % loss the share of connections delayed by more than half a round trip was 15-24 % (ECDSA), 23-26 % (ML-DSA, intermediate omitted) and 28 % (intermediate sent). |
+| Larger initial congestion window | `INITCWND=16 CHAINS=with MUTUAL=1 PROFILES="pure87_65 pure65" RTTS="20 100" ./latency_userns.sh` (also `INITCWND=20`) | With 16 or 20 segments the chain with the intermediate certificate also takes 3 round trips. |
+| Reconnection storm | `CONNS="200 500 1000" RTTS="5" ./storm_userns.sh` | 1,000 simultaneous mutual-TLS connections: about 1.0 s with ECDSA and about 2.0 s with ML-DSA, with or without the intermediate certificate. Recovery time follows signing and verification cost, not round trips (client and server share two cores). |
+| Second TLS implementation | build `rustls_impl/` (`RUSTFLAGS="-C target-feature=+crt-static" cargo build --release`), then `BIN=rustls_impl/target/release/mtls2 RTTS="5 20 100" ./impl2_userns.sh` | rustls 0.23.48 + aws-lc-rs: same pattern as OpenSSL (5 round trips with the intermediate certificate, 3 without). rustls builds paths only from trust anchors and the certificates the peer sends, so a pre-distributed intermediate is loaded as a trust anchor. |
+
+All of these use the same namespace, MTU 1500 and netem setup as `latency_userns.sh`. `cryptography` was pinned to 50.0.2 for these runs.

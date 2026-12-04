@@ -1,0 +1,5 @@
+﻿profile,chain,rtt_ms,n,nagle,mutual,median_ms,min_ms,max_ms,response_median_ms,response_min_ms,response_max_ms,response_q1_ms,response_q3_ms,response_p90_ms,response_p95_ms,loss,initcwnd,round_trips,response_round_trips
+pure87_65,with,20.0,20,False,True,43.24,42.32,53.12,63.76,63.21,74.9,63.6,64.11,66.83,67.32,0,16,2.16,3.19
+pure65,with,20.0,20,False,True,43.18,41.87,45.55,63.66,62.83,66.15,63.37,64.34,64.75,65.63,0,16,2.16,3.18
+pure87_65,with,100.0,20,False,True,203.6,202.56,205.76,304.43,303.12,306.84,303.78,304.84,306.19,306.34,0,16,2.04,3.04
+pure65,with,100.0,20,False,True,202.93,202.29,204.28,303.36,302.63,305.55,303.1,303.99,304.61,304.69,0,16,2.03,3.03
